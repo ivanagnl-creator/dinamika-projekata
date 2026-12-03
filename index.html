@@ -2492,7 +2492,39 @@ function exportJSONAll(){
   const a=document.createElement('a');const d=new Date();
   const ds=`${d.getDate().toString().padStart(2,'0')}.${(d.getMonth()+1).toString().padStart(2,'0')}.${d.getFullYear()}`;
   a.href=URL.createObjectURL(blob);a.download=`GUSZBOI_sve_organizacije_${ds}.json`;a.click();
+  try{ localStorage.setItem('DP_ZADNJI_BACKUP', new Date().toISOString()); }catch(e){}
+  var _bp=document.getElementById('backup-podsjetnik'); if(_bp) _bp.remove();
   toast('Backup svih organizacija preuzet');
+}
+
+// ── PODSJETNIK ZA BACKUP ──
+// Prikazuje se samo Ivani (ime pri prijavi sadrzi "ivana", nacin unosa) ako backup nije napravljen 7+ dana.
+// Datum zadnjeg backupa pamti se u ovom pregledniku (localStorage), ne u bazi.
+const BACKUP_DANA = 7;
+function _jeIvana(){
+  const n=(currentUser||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  return n.includes('ivana');
+}
+function provjeriBackupPodsjetnik(){
+  try{
+    if(_jeGostSigurno() || !_jeIvana()) return;
+    if(sessionStorage.getItem('DP_BACKUP_KASNIJE')==='1') return;
+    if(document.getElementById('backup-podsjetnik')) return;
+    const z=localStorage.getItem('DP_ZADNJI_BACKUP');
+    const dana = z ? Math.floor((Date.now()-new Date(z).getTime())/86400000) : null;
+    if(dana!==null && dana < BACKUP_DANA) return;
+    const tekst = dana===null ? 'Na ovom računalu još nije napravljen backup.' : `Zadnji backup prije ${dana} dana.`;
+    const el=document.createElement('div');
+    el.id='backup-podsjetnik';
+    el.style.cssText='position:fixed;top:14px;right:14px;z-index:9999;background:var(--surface);border:1px solid var(--border2);border-left:4px solid var(--accent);border-radius:8px;padding:12px 14px;font-size:13px;color:var(--text);box-shadow:0 4px 14px rgba(0,0,0,0.18);max-width:320px';
+    el.innerHTML=`<div style="font-weight:600;margin-bottom:4px">Podsjetnik za backup</div>
+      <div style="color:var(--text2);margin-bottom:10px">${tekst} Preuzmi backup svih organizacija?</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn btn-sm" onclick="sessionStorage.setItem('DP_BACKUP_KASNIJE','1');document.getElementById('backup-podsjetnik').remove()">Kasnije</button>
+        <button class="btn btn-primary btn-sm" onclick="exportJSONAll()">Preuzmi backup</button>
+      </div>`;
+    document.body.appendChild(el);
+  }catch(e){ console.warn('[BACKUP PODSJETNIK]', e); }
 }
 function importJSON(ev){
   const f=ev.target.files[0];if(!f)return;
@@ -2500,7 +2532,20 @@ function importJSON(ev){
   r.onload=e=>{
     try{
       const imp=JSON.parse(e.target.result);
-      if(!confirm('Uvesti podatke? Zamijenit će se podaci za '+activeOrg+'.'))return;
+      let _poruka;
+      if(imp.orgs){
+        const _org=Object.keys(imp.orgs);
+        const _broj=o=>Object.keys(imp.orgs[o]||{}).filter(k=>!k.startsWith('__')&&Array.isArray(imp.orgs[o][k])).reduce((s,k)=>s+imp.orgs[o][k].length,0);
+        _poruka='Uvoz backupa SVIH organizacija iz datoteke "'+f.name+'".\n\n'
+          +'Bit će ZAMIJENJENI svi podaci (sve godine, projekti, bilješke, timeline, proračun) za:\n'
+          +_org.map(o=>'  • '+o+' ('+_broj(o)+' projekata u backupu)').join('\n')
+          +'\n\nTrenutni podaci tih organizacija bit će prebrisani i u bazi, za sve korisnike.\n\nNastaviti?';
+      } else {
+        _poruka='Uvoz backupa JEDNE organizacije iz datoteke "'+f.name+'".\n\n'
+          +'Bit će ZAMIJENJENI svi podaci za '+activeOrg+' (sve godine) - i u bazi, za sve korisnike.\n'
+          +'Ostale organizacije ostaju kakve jesu.\n\nNastaviti?';
+      }
+      if(!confirm(_poruka)){ev.target.value='';return;}
       // Handle multi-org format
       if(imp.orgs){
         Object.assign(allOrgs,imp.orgs);
@@ -2785,7 +2830,7 @@ window.addEventListener('DOMContentLoaded',async function(){
   await load();
   // NE pozivamo save() automatski - ne želimo prepisati Supabase podatke s lokalnim
   if (SUPA_NEDOSTUPNA) prikaziBazaMirovanje(); else sakrijBazaMirovanje();
-  if(!currentUser || sessionStorage.getItem('dso_prijava')!=='1'){showLoginScreen();}else{document.getElementById('username-display').textContent=currentUser;updateAvatar();jeGost=(sessionStorage.getItem('dso_gost')==='1');primijeniGostNacin();setPage(activePage||'pregled');uveziPlan2027();}
+  if(!currentUser || sessionStorage.getItem('dso_prijava')!=='1'){showLoginScreen();}else{document.getElementById('username-display').textContent=currentUser;updateAvatar();jeGost=(sessionStorage.getItem('dso_gost')==='1');primijeniGostNacin();setPage(activePage||'pregled');uveziPlan2027();setTimeout(provjeriBackupPodsjetnik, 1500);}
   setTimeout(prikaziZadnjegUrednika, 500);
 });
 
@@ -2826,6 +2871,7 @@ function submitLogin(){
   primijeniGostNacin();
   setPage(activePage||'pregled');
   uveziPlan2027();
+  setTimeout(provjeriBackupPodsjetnik, 1500);
 }
 
 // Uklanja/vraca mogucnost unosa ovisno o jeGost.
