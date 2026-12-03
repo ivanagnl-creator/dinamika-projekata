@@ -481,11 +481,11 @@ body.gost-mod #new-note-inp {
       <div class="logo-titles">
         <div class="logo-grad">GRAD ZAGREB</div>
         <div class="logo-app" id="logo-app-title">DINAMIKA PROJEKATA</div>
-        <div class="logo-org" id="logo-org-name">GUSZBOI · SOCIJALA</div>
+        <div class="logo-org" id="logo-org-name">GUSZBOI · SOCIJALA · 2026.</div>
       </div>
     </div>
-    <div class="org-bar" id="org-bar"><button class="org-tab active" onclick="switchOrg('SOCIJALA')">SOCIJALA</button><button class="org-tab " onclick="switchOrg('ZDRAVSTVO')">ZDRAVSTVO</button><button class="org-tab add" onclick="addOrg()" title="Nova organizacija">+</button></div>
-    <div class="year-bar" id="year-bar"></div>
+    <div class="org-bar" id="org-bar"><button class="org-tab active" onclick="switchOrg('SOCIJALA')">SOCIJALA</button><button class="org-tab " onclick="switchOrg('ZDRAVSTVO')">ZDRAVSTVO</button><button class="org-tab add" onclick="addOrg()" title="Dodaj novi sektor">+ sektor</button></div>
+    <div class="year-bar" id="year-bar"><span class="year-lbl">Godina</span><button class="year-tab active" onclick="setYear('2026')">2026</button><button class="year-tab " onclick="setYear('2027')">2027</button><button class="year-tab " onclick="setYear('SVE')" title="Sve godine">Sve</button><button class="year-tab add" onclick="dodajGodinu()" title="Dodaj novu godinu">+</button></div>
 
     <div class="nav-section">
       <div class="nav-label">Pogledi</div>
@@ -583,7 +583,7 @@ body.gost-mod #new-note-inp {
     <!-- PREGLED -->
     <div class="page" id="page-pregled">
       <div class="page-header">
-        <div><div class="page-title">Pregled</div><div class="page-subtitle">Svi aktivni projekti</div></div>
+        <div><div class="page-title">Pregled</div><div class="page-subtitle">Aktivni projekti plana 2026.</div></div>
         <button class="btn btn-primary" onclick="openCatModal()">+ Nova kategorija</button>
       </div>
       <div class="stats-grid" id="pg-stats"></div>
@@ -1391,7 +1391,8 @@ function vidljiv(p){ return uGodini(p) || jeNastavak(p); }
 // Kategorija se prikazuje u odabranoj godini ako ima projekata te godine; nova (prazna) kategorija vidi se uvijek.
 function katUGodini(c){
   const ps = db[c] || [];
-  return activeYear === 'SVE' || ps.length === 0 || ps.some(p => vidljiv(p) || (p.archived && uGodini(p)));
+  return activeYear === 'SVE' || ps.length === 0 || ps.some(p => vidljiv(p) || (p.archived && uGodini(p)))
+    || ((db.__katGod || {})[c] || []).includes(activeYear);   // kategorija rucno dodana u ovu godinu
 }
 function sveGodine(){
   const g = new Set([String(new Date().getFullYear()), activeYear !== 'SVE' ? activeYear : PODRAZUMIJEVANA_GODINA]);
@@ -2329,7 +2330,15 @@ function openCatModal(){
 }
 function saveCat(){
   const n=document.getElementById('f-cat').value.trim().toUpperCase();if(!n)return;
-  if(!db[n])db[n]=[];activeCat=n;activeUst='SVE';save();closeModal();setPage('projekti');
+  if(n.startsWith('__')){alert('Naziv ne smije počinjati s "__".');return;}
+  if(!db[n])db[n]=[];
+  // Kategorija koja vec postoji u drugoj godini (npr. OSTALO iz 2027.) oznaci se i za odabranu godinu
+  if(activeYear!=='SVE'){
+    if(!db.__katGod||typeof db.__katGod!=='object')db.__katGod={};
+    if(!Array.isArray(db.__katGod[n]))db.__katGod[n]=[];
+    if(!db.__katGod[n].includes(activeYear))db.__katGod[n].push(activeYear);
+  }
+  activeCat=n;activeUst='SVE';save();closeModal();setPage('projekti');
 }
 function deleteUst(ust){
   const cats=Object.keys(db).filter(k=>!k.startsWith('__')&&Array.isArray(db[k]));
@@ -2342,6 +2351,14 @@ function deleteUst(ust){
   toast('Ustanova '+ust+' obrisana');
 }
 function deleteCat(cat){
+  // Kategorija samo rucno dodana u ovu godinu (bez projekata te godine) - makni je samo iz ove godine
+  const _kg=(db.__katGod||{})[cat];
+  if(activeYear!=='SVE' && Array.isArray(_kg) && _kg.includes(activeYear) && (db[cat]||[]).length>0 && !(db[cat]||[]).some(p=>uGodini(p))){
+    if(!confirm(`Maknuti kategoriju "${cat}" iz ${activeYear}. godine?\n(Projekti u drugim godinama ostaju.)`))return;
+    db.__katGod[cat]=_kg.filter(y=>y!==activeYear);
+    if(!db.__katGod[cat].length)delete db.__katGod[cat];
+    activeUst='SVE'; save(); renderProjects(); return;
+  }
   const svi=(db[cat]||[]);
   const poGod={}; svi.forEach(p=>{const g=godProjekta(p)+'.'+(p.archived?' (arhiv.)':''); poGod[g]=(poGod[g]||0)+1;});
   const opis=Object.entries(poGod).sort().map(([g,n])=>g+': '+n).join(', ');
@@ -2350,6 +2367,7 @@ function deleteCat(cat){
     :`Obrisati kategoriju "${cat}"?`;
   if(!confirm(msg))return;
   delete db[cat];
+  if(db.__katGod)delete db.__katGod[cat];
   const cats=Object.keys(db).filter(k=>!k.startsWith('__'));
   activeCat=cats[0]||'';
   activeUst='SVE';
