@@ -1584,7 +1584,7 @@ function getFiltered(){
   // Search in activeCat first, then all cats for 'zatvor'-like projects
   if(!Array.isArray(db[activeCat])) return [];
   let ps=db[activeCat].filter(p=>!p.archived&&vidljiv(p)&&(activeUst==='SVE'||p.u===activeUst));
-  if(searchQ.trim()){const q=searchQ.toLowerCase();ps=ps.filter(p=>(p.u||'').toLowerCase().includes(q)||(p.prj||'').toLowerCase().includes(q)||(p.ev||'').toLowerCase().includes(q)||(p.ndz||'').toLowerCase().includes(q)||(p.izv||'').toLowerCase().includes(q)||p.notes.some(n=>n.t.toLowerCase().includes(q)));}
+  if(searchQ.trim()){const q=searchQ.toLowerCase();ps=ps.filter(p=>(p.u||'').toLowerCase().includes(q)||(p.naz||'').toLowerCase().includes(q)||(p.prj||'').toLowerCase().includes(q)||(p.ev||'').toLowerCase().includes(q)||(p.ndz||'').toLowerCase().includes(q)||(p.izv||'').toLowerCase().includes(q)||p.notes.some(n=>n.t.toLowerCase().includes(q)));}
   if(filterStatus!=='SVE')ps=ps.filter(p=>getStatus(p)===filterStatus);
   if(sortBy==='naziv')ps=[...ps].sort((a,b)=>a.u.localeCompare(b.u,'hr'));
   else if(sortBy==='proracun')ps=[...ps].sort((a,b)=>(b.pro||0)-(a.pro||0));
@@ -1623,6 +1623,7 @@ function renderCards(){
       <div class="card-head">
         <div class="card-left">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="card-title">${p.u}</span>${sbadge(st)}${jeNastavak(p)?`<span class="nast-badge" title="Projekt planiran u ${godProjekta(p)}., nastavlja se">↪ nastavak iz ${godProjekta(p)}.</span>`:''}${activeYear==='SVE'?`<span class="god-badge">${godProjekta(p)}.</span>`:''}</div>
+          ${p.naz?`<div style="font-size:13px;font-weight:500;color:var(--text2);margin-top:2px">${p.naz}</div>`:''}
           <div class="card-sub">${p.ev||'bez ev. broja'} &middot; ${p.prj||'—'}</div>
         </div>
         <div class="card-acts">
@@ -1638,6 +1639,9 @@ function renderCards(){
         ${p.predvrijeme?`<div><div class="meta-key">Predviđeno vrijeme izvođenja</div><div class="meta-val">${p.predvrijeme}</div></div>`:''}
         <div><div class="meta-key">Proračun</div><div class="meta-val">${fmt(p.pro)}</div></div>
         <div><div class="meta-key">Ugovoreno</div><div class="meta-val">${fmt(p.uog)}</div></div>
+        ${p.pvRad?`<div><div class="meta-key">Procijenjeno (radovi)</div><div class="meta-val">${fmt(p.pvRad)}</div></div>`:''}
+        ${p.pvNdz?`<div><div class="meta-key">Procijenjeno (nadzor)</div><div class="meta-val">${fmt(p.pvNdz)}</div></div>`:''}
+        ${p.uogNdz?`<div><div class="meta-key">Ugovoreno (nadzor)</div><div class="meta-val">${fmt(p.uogNdz)}</div></div>`:''}
         ${p.brKup?`<div><div class="meta-key">Broj kupaonica</div><div class="meta-val">${p.brKup}</div></div>`:''}
       </div>
       ${(p.pro&&p.uog)?`<div class="meta-key" style="margin-top:6px">Razlika</div><div class="meta-val" style="font-weight:600;color:${p.pro-p.uog>=0?'#2e7d32':'#c62828'}">€ ${(p.pro-p.uog).toLocaleString('hr-HR',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>`:''}
@@ -2304,6 +2308,7 @@ function renderArhiva(){
     <div class="card-head">
       <div class="card-left">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="card-title">${p.u}</span><span style="font-size:11px;color:var(--text3)">${p.cat}</span>${sbadge('ARHIVIRANO')}<span class="god-badge">${godProjekta(p)}.</span></div>
+        ${p.naz?`<div style="font-size:13px;font-weight:500;color:var(--text2);margin-top:2px">${p.naz}</div>`:''}
         <div class="card-sub">${p.ev||'bez ev. broja'} &middot; ${p.prj||'—'}</div>
       </div>
       <div class="card-acts">
@@ -2388,11 +2393,17 @@ function openProjModal(id){
   document.getElementById('modal-bg').classList.add('open');
   document.getElementById('modal-body').innerHTML=`<h3>${p?'Uredi projekt':(activeCat?'Nova ustanova — '+activeCat:'Nova ustanova')}</h3>
     <div class="form-row"><label>Naziv ustanove</label><input type="text" id="f-u" value="${p?p.u:''}"></div>
+    <div class="form-row"><label>Naziv projekta</label><input type="text" id="f-naz" value="${p&&p.naz?String(p.naz).replace(/"/g,'&quot;'):''}" placeholder="npr. Zamjena dizala, Sanacija krova - kuhinja"></div>
     <div class="form-row"><label>Godina plana</label><select id="f-god">${(()=>{const g=sveGodine();const v=p?godProjekta(p):(activeYear==='SVE'?String(new Date().getFullYear()):activeYear);if(!g.includes(v))g.push(v);return g.sort().map(y=>`<option value="${y}" ${y===v?'selected':''}>${y}.</option>`).join('');})()}</select></div>
     <div class="form-row"><label>Evidencijski broj nabave</label><input type="text" id="f-ev" value="${p&&p.ev?p.ev:''}"></div>
+    <div class="form-row"><label>Proračun (€)</label><input type="text" id="f-pro" value="${p&&p.pro?p.pro:''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
     <div class="form-2col">
-      <div class="form-row"><label>Proračun (€)</label><input type="text" id="f-pro" value="${p&&p.pro?p.pro:''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
-      <div class="form-row"><label>Ugovorena vrijednost (€)</label><input type="text" id="f-uog" value="${p&&p.uog?p.uog:''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
+      <div class="form-row"><label>Procijenjena vrijednost radova (€)</label><input type="text" id="f-pvRad" value="${p&&p.pvRad?p.pvRad:''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
+      <div class="form-row"><label>Ugovorena vrijednost radova (€)</label><input type="text" id="f-uog" value="${p&&p.uog?p.uog:''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
+    </div>
+    <div class="form-2col">
+      <div class="form-row"><label>Procijenjena vrijednost nadzora (€)</label><input type="text" id="f-pvNdz" value="${p&&p.pvNdz?p.pvNdz:''}" placeholder="npr. 5000,00" inputmode="decimal"></div>
+      <div class="form-row"><label>Ugovorena vrijednost nadzora (€)</label><input type="text" id="f-uogNdz" value="${p&&p.uogNdz?p.uogNdz:''}" placeholder="npr. 5000,00" inputmode="decimal"></div>
     </div>
     <div class="form-2col">
       <div class="form-row"><label>Projektant</label><input type="text" id="f-prj" value="${p&&p.prj?p.prj:''}"></div>
@@ -2453,7 +2464,7 @@ function saveProj(){
   const u=document.getElementById('f-u').value.trim();if(!u)return;
   const moveTo=document.getElementById('f-move-cat')?document.getElementById('f-move-cat').value:'';
   const finalCat=moveTo||activeCat;
-  const existing=editingId?db[activeCat].find(x=>x.id===editingId):null;const data={u,ev:document.getElementById('f-ev').value.trim()||null,pro:parseEur(document.getElementById('f-pro').value)||null,uog:parseEur(document.getElementById('f-uog').value)||null,prj:document.getElementById('f-prj').value.trim()||null,ndz:document.getElementById('f-ndz').value.trim()||null,izv:document.getElementById('f-izv').value.trim()||null,predvrijeme:document.getElementById('f-predvrijeme').value.trim()||null,so:document.getElementById('f-so').value||null,datNarudz:document.getElementById('f-datNarudz').value.trim()||null,rok:document.getElementById('f-rok').value.trim()||null,datPrimitka:document.getElementById('f-datPrimitka').value.trim()||null,brKup:finalCat==='VERTIKALE'?(document.getElementById('f-brKup')?document.getElementById('f-brKup').value.trim()||null:null):null,pzNadzor:document.getElementById('f-pzNadzor').value.trim()||null,nadzorUg:document.getElementById('f-nadzorUg').value.trim()||null,tlStart:existing?.tlStart||null,tlRok:existing?.tlRok||null,tlEnd:existing?.tlEnd||null,god:(document.getElementById('f-god')?.value)||(existing?godProjekta(existing):(activeYear==='SVE'?String(new Date().getFullYear()):activeYear))};
+  const existing=editingId?db[activeCat].find(x=>x.id===editingId):null;const data={u,naz:document.getElementById('f-naz').value.trim()||null,pvRad:parseEur(document.getElementById('f-pvRad').value)||null,pvNdz:parseEur(document.getElementById('f-pvNdz').value)||null,uogNdz:parseEur(document.getElementById('f-uogNdz').value)||null,ev:document.getElementById('f-ev').value.trim()||null,pro:parseEur(document.getElementById('f-pro').value)||null,uog:parseEur(document.getElementById('f-uog').value)||null,prj:document.getElementById('f-prj').value.trim()||null,ndz:document.getElementById('f-ndz').value.trim()||null,izv:document.getElementById('f-izv').value.trim()||null,predvrijeme:document.getElementById('f-predvrijeme').value.trim()||null,so:document.getElementById('f-so').value||null,datNarudz:document.getElementById('f-datNarudz').value.trim()||null,rok:document.getElementById('f-rok').value.trim()||null,datPrimitka:document.getElementById('f-datPrimitka').value.trim()||null,brKup:finalCat==='VERTIKALE'?(document.getElementById('f-brKup')?document.getElementById('f-brKup').value.trim()||null:null):null,pzNadzor:document.getElementById('f-pzNadzor').value.trim()||null,nadzorUg:document.getElementById('f-nadzorUg').value.trim()||null,tlStart:existing?.tlStart||null,tlRok:existing?.tlRok||null,tlEnd:existing?.tlEnd||null,god:(document.getElementById('f-god')?.value)||(existing?godProjekta(existing):(activeYear==='SVE'?String(new Date().getFullYear()):activeYear))};
   if(!Array.isArray(db[activeCat]))db[activeCat]=[];
   if(editingId){
     const p=db[activeCat].find(x=>x.id===editingId);
@@ -2731,10 +2742,14 @@ async function exportExcel(){
     // ── Labele + vrijednosti, R2–R14 ──
     const fixedRows=[
       // [oznaka, vrijednosti_fn, opcije_oznake, opcije_vrijednosti]
+      ['Naziv projekta', p=>p.naz||'', {},{bold:true}],
       ['Evidencijski broj nabave', p=>p.ev||'', {},{bold:false}],
-      ['Ugovorena vrijednost s PDVom', p=>p.uog||'', {},{numFmt:'#,##0.00',fg:COL.numFg,bold:false}],
+      ['Procijenjena vrijednost radova', p=>p.pvRad||'', {},{numFmt:'#,##0.00',fg:COL.numFg,bold:false}],
+      ['Ugovorena vrijednost radova s PDVom', p=>p.uog||'', {},{numFmt:'#,##0.00',fg:COL.numFg,bold:false}],
       [(activeYear==='SVE'?'Proračun (s PDV)':'Proračun '+activeYear+'. (s PDV)'), p=>p.pro||'', {},{numFmt:'#,##0.00',fg:COL.numFg,bold:true}],
       ['RAZLIKA', null, {sz:12,bold:true,fg:COL.razFg,bgArgb:COL.razBg},{sz:12,bold:true,fg:COL.razFg,bgArgb:COL.razBg,numFmt:'#,##0.00'}],
+      ['Procijenjena vrijednost nadzora', p=>p.pvNdz||'', {},{numFmt:'#,##0.00',fg:COL.numFg,bold:false}],
+      ['Ugovorena vrijednost nadzora', p=>p.uogNdz||'', {},{numFmt:'#,##0.00',fg:COL.numFg,bold:false}],
       ['PROJEKTANT', p=>p.prj||'', {bold:true},{}],
       ['IZVOĐAČ', p=>p.izv||'', {bold:true},{}],
       ['NADZOR', p=>p.ndz||'', {bold:true},{}],
@@ -2745,20 +2760,25 @@ async function exportExcel(){
       ['PZ za nadzor poslan', p=>p.pzNadzor||'', {},{bold:false}],
       ['Nadzor ugovoren', p=>p.nadzorUg||'', {},{bold:false}],
     ];
+    // Redovi za formulu RAZLIKA i pocetak biljeski racunaju se iz popisa (ne fiksni brojevi)
+    const R_UOG=fixedRows.findIndex(r=>r[0]==='Ugovorena vrijednost radova s PDVom')+2;
+    const R_PRO=fixedRows.findIndex(r=>String(r[0]).startsWith('Proračun'))+2;
+    const RI_RAZ=fixedRows.findIndex(r=>r[0]==='RAZLIKA');
+    const R_BILJ=fixedRows.length+2;
 
     fixedRows.forEach(([label,valFn,lblOpts,valOpts],ri)=>{
       const exRow=ws.getRow(ri+2);
       // Labela — uvijek lijevo poravnata
       applyCell(exRow.getCell(1),label,{bold:true,fg:COL.lblFg,bgArgb:COL.lblBg,align:'left',...lblOpts});
       // Vrijednosti
-      if(ri===3){
+      if(ri===RI_RAZ){
         // RAZLIKA — formula
         active.forEach((p,i)=>{
           const cell=exRow.getCell(i+2);
           applyCell(cell,'',{sz:12,bold:true,fg:COL.razFg,bgArgb:COL.razBg,numFmt:'#,##0.00'});
           if(p.pro&&p.uog){
             const colStr=colLetter(i+2);
-            cell.value={formula:`${colStr}3-${colStr}4`};
+            cell.value={formula:`${colStr}${R_UOG}-${colStr}${R_PRO}`};
           }
         });
       } else {
@@ -2780,10 +2800,10 @@ async function exportExcel(){
       exRow.height=Math.max(18, maxLines*15+4);
     });
 
-    // ── R15+ Bilješke s izmjeničnim bojama i dinamičnom visinom ──
+    // ── Bilješke (nakon fiksnih redova) s izmjeničnim bojama i dinamičnom visinom ──
     for(let ni=0;ni<Math.max(maxNotes,1);ni++){
       const bgArgb=ni%2===0?COL.noteA:COL.noteB;
-      const exRow=ws.getRow(15+ni);
+      const exRow=ws.getRow(R_BILJ+ni);
 
       // Procjena visine — uzmi najdulje tekst u retku
       let maxLines=1;
