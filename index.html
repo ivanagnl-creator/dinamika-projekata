@@ -240,7 +240,7 @@ body {
 .btn-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
 /* ── STATS ── */
-.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 20px; }
 .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
 .stat-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; font-weight: 500; letter-spacing: .02em; }
 .stat-value { font-size: 22px; font-weight: 600; color: var(--text); font-family: 'DM Mono', monospace; }
@@ -593,7 +593,7 @@ body.gost-mod #new-note-inp {
     <!-- PROJEKTI -->
     <div class="page" id="page-projekti">
       <div class="page-header">
-        <div><div class="page-title" id="pj-title">SOS</div><div class="page-subtitle" id="pj-sub"></div></div>
+        <div><div class="page-title" id="pj-title">Projekti</div><div class="page-subtitle" id="pj-sub"></div></div>
         <div class="btn-group">
           <button class="btn btn-primary" onclick="openProjModal()">+ Nova ustanova</button>
           <button class="btn" onclick="openCatModal()">+ Kategorija</button>
@@ -1286,7 +1286,7 @@ function addOrg(){
 }
 function uid(){return'p'+Date.now()+Math.random().toString(36).slice(2,6);}
 function today(){const d=new Date();return`${d.getDate().toString().padStart(2,'0')}.${(d.getMonth()+1).toString().padStart(2,'0')}.${d.getFullYear()}.`;}
-function fmt(n){if(!n&&n!==0)return'—';return new Intl.NumberFormat('hr-HR',{maximumFractionDigits:0}).format(n)+' €';}
+function fmt(n){if(!n&&n!==0)return'—';return new Intl.NumberFormat('hr-HR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)+' €';}
 // Prikazuje se kad je netko drugi spremio izmjene dok si ti radila.
 // Tvoja izmjena je u lokalnoj kopiji, ali NIJE u zajednickoj bazi.
 function upozoriNaSudar(){
@@ -2396,14 +2396,14 @@ function openProjModal(id){
     <div class="form-row"><label>Naziv projekta</label><input type="text" id="f-naz" value="${p&&p.naz?String(p.naz).replace(/"/g,'&quot;'):''}" placeholder="npr. Zamjena dizala, Sanacija krova - kuhinja"></div>
     <div class="form-row"><label>Godina plana</label><select id="f-god">${(()=>{const g=sveGodine();const v=p?godProjekta(p):(activeYear==='SVE'?String(new Date().getFullYear()):activeYear);if(!g.includes(v))g.push(v);return g.sort().map(y=>`<option value="${y}" ${y===v?'selected':''}>${y}.</option>`).join('');})()}</select></div>
     <div class="form-row"><label>Evidencijski broj nabave</label><input type="text" id="f-ev" value="${p&&p.ev?p.ev:''}"></div>
-    <div class="form-row"><label>Proračun (€)</label><input type="text" id="f-pro" value="${p&&p.pro?p.pro:''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
+    <div class="form-row"><label>Proračun (€)</label><input type="text" id="f-pro" value="${p?eurUPolje(p.pro):''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
     <div class="form-2col">
-      <div class="form-row"><label>Procijenjena vrijednost radova (€)</label><input type="text" id="f-pvRad" value="${p&&p.pvRad?p.pvRad:''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
-      <div class="form-row"><label>Ugovorena vrijednost radova (€)</label><input type="text" id="f-uog" value="${p&&p.uog?p.uog:''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
+      <div class="form-row"><label>Procijenjena vrijednost radova (€)</label><input type="text" id="f-pvRad" value="${p?eurUPolje(p.pvRad):''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
+      <div class="form-row"><label>Ugovorena vrijednost radova (€)</label><input type="text" id="f-uog" value="${p?eurUPolje(p.uog):''}" placeholder="npr. 82325,00" inputmode="decimal"></div>
     </div>
     <div class="form-2col">
-      <div class="form-row"><label>Procijenjena vrijednost nadzora (€)</label><input type="text" id="f-pvNdz" value="${p&&p.pvNdz?p.pvNdz:''}" placeholder="npr. 5000,00" inputmode="decimal"></div>
-      <div class="form-row"><label>Ugovorena vrijednost nadzora (€)</label><input type="text" id="f-uogNdz" value="${p&&p.uogNdz?p.uogNdz:''}" placeholder="npr. 5000,00" inputmode="decimal"></div>
+      <div class="form-row"><label>Procijenjena vrijednost nadzora (€)</label><input type="text" id="f-pvNdz" value="${p?eurUPolje(p.pvNdz):''}" placeholder="npr. 5000,00" inputmode="decimal"></div>
+      <div class="form-row"><label>Ugovorena vrijednost nadzora (€)</label><input type="text" id="f-uogNdz" value="${p?eurUPolje(p.uogNdz):''}" placeholder="npr. 5000,00" inputmode="decimal"></div>
     </div>
     <div class="form-2col">
       <div class="form-row"><label>Projektant</label><input type="text" id="f-prj" value="${p&&p.prj?p.prj:''}"></div>
@@ -2459,7 +2459,19 @@ function openProjModal(id){
     }
   },50);
 }
-function parseEur(v){if(!v&&v!==0)return null;const s=String(v).trim();if(!s)return null;const cleaned=s.replace(/\./g,'').replace(',','.');const n=parseFloat(cleaned);return isNaN(n)?null:n;}
+// Iznos za polje u formi: uvijek sa zarezom (31150,45), da se centi ne izgube pri spremanju
+function eurUPolje(v){if(!v)return'';const n=Number(v);return isNaN(n)?String(v):n.toFixed(2).replace('.',',');}
+// Cita 31150,45 / 31.150,45 / 31150.45 / 31.150 (tocka + tocno 3 znamenke = tisucice)
+function parseEur(v){
+  if(!v&&v!==0)return null;
+  let s=String(v).replace(/[\s€]/g,'');if(!s)return null;
+  const z=s.lastIndexOf(','),t=s.lastIndexOf('.');
+  if(z>=0&&t>z) s=s.replace(/,/g,'');
+  else if(z>=0) s=s.replace(/\./g,'').replace(',','.');
+  else if(/\.\d{1,2}$/.test(s)) s=s.slice(0,t).replace(/\./g,'')+s.slice(t);
+  else s=s.replace(/\./g,'');
+  const n=parseFloat(s);return isNaN(n)?null:n;
+}
 function saveProj(){
   const u=document.getElementById('f-u').value.trim();if(!u)return;
   const moveTo=document.getElementById('f-move-cat')?document.getElementById('f-move-cat').value:'';
