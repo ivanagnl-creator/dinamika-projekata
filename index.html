@@ -184,6 +184,25 @@ body {
 .dmy-group span { font-size:12px; color:var(--text3); }
 .ge-dmy input { padding:4px 3px !important; font-size:12px; width:34px !important; text-align:center; }
 .ge-dmy input.dmy-year { width:50px !important; }
+.dat-polje { display:flex; align-items:center; gap:3px; position:relative; }
+.dat-polje input[type=text] { width:96px; }
+.dat-polje input.dat-krivo { border-color:var(--danger) !important; }
+.dat-polje button { border:1px solid var(--border); background:var(--surface); border-radius:5px; cursor:pointer; padding:4px 6px; font-size:12px; line-height:1.2; }
+.dat-polje button:hover { background:var(--hover); }
+.dat-polje input[type=date] { position:absolute; left:0; bottom:0; width:1px !important; height:1px; padding:0 !important; border:0 !important; opacity:0; pointer-events:none; }
+.faza-tijek { display:inline-block; font-size:10px; font-weight:600; color:var(--accent-text); background:var(--accent-bg); border-radius:4px; padding:0 5px; }
+.faza-bar { gap:5px; }
+.faza-bar-lbl { font-size:11px; color:var(--text3); margin-right:2px; }
+.faza-btn { display:inline-flex; align-items:center; gap:5px; font-size:11px; padding:4px 9px; border:1px solid var(--border2); border-radius:12px; background:var(--surface); color:var(--text); cursor:pointer; font-family:'DM Sans',sans-serif; white-space:nowrap; }
+.faza-btn:hover { border-color:var(--accent); background:var(--accent-bg); }
+.faza-btn i { width:8px; height:8px; border-radius:2px; display:inline-block; }
+.faza-btn.vlastita { border-style:dashed; }
+.faza-zatv { display:flex; align-items:center; gap:4px; font-size:11px; color:var(--text2); cursor:pointer; }
+.faza-vl { background:var(--surface2); border-radius:7px; padding:8px 10px; }
+.faza-vl select { font-size:11px; padding:4px 6px; border-radius:var(--radius-sm); border:1px solid var(--border2); background:var(--surface); color:var(--text); font-family:'DM Sans',sans-serif; }
+.faza-vl input[type=color] { width:28px; height:25px; padding:2px; cursor:pointer; }
+.faza-info { font-size:11px; color:var(--success); background:var(--success-bg); border-radius:6px; padding:5px 10px; }
+.faza-info button { font-size:11px; background:none; border:none; color:var(--accent); cursor:pointer; text-decoration:underline; padding:0 0 0 6px; }
 .gantt-sel-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
 .gantt-sel-bar select { padding:7px 10px; font-size:13px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); }
 .gantt-sel-bar select:focus { outline:none; border-color:var(--accent); }
@@ -593,7 +612,7 @@ body.gost-mod #new-note-inp {
     <!-- PROJEKTI -->
     <div class="page" id="page-projekti">
       <div class="page-header">
-        <div><div class="page-title" id="pj-title">Projekti</div><div class="page-subtitle" id="pj-sub"></div></div>
+        <div><div class="page-title" id="pj-title">ALZHEIMER</div><div class="page-subtitle" id="pj-sub"></div></div>
         <div class="btn-group">
           <button class="btn btn-primary" onclick="openProjModal()">+ Nova ustanova</button>
           <button class="btn" onclick="openCatModal()">+ Kategorija</button>
@@ -1686,13 +1705,13 @@ function renderCards(){
           <input class="inp-date" type="text" placeholder="${today()}" id="nd-${p.id}">
           <input class="inp-text" type="text" placeholder="Nova bilješka..." id="nt-${p.id}" onkeydown="if(event.key==='Enter')addNote('${p.id}')">
           <div class="color-picker">
-            <div class="cp-dot ${noteColor==='blue'?'active':''}" style="background:#2563eb" onclick="noteColor='blue';renderCards()" title="Obično"></div>
-            <div class="cp-dot ${noteColor==='green'?'active':''}" style="background:#16a34a" onclick="noteColor='green';renderCards()" title="Riješeno"></div>
-            <div class="cp-dot ${noteColor==='red'?'active':''}" style="background:#dc2626" onclick="noteColor='red';renderCards()" title="Problem"></div>
+            <div class="cp-dot ${noteColor==='blue'?'active':''}" style="background:#2563eb" data-c="blue" onclick="odaberiBojuBiljeske('blue')" title="Obično"></div>
+            <div class="cp-dot ${noteColor==='green'?'active':''}" style="background:#16a34a" data-c="green" onclick="odaberiBojuBiljeske('green')" title="Riješeno"></div>
+            <div class="cp-dot ${noteColor==='red'?'active':''}" style="background:#dc2626" data-c="red" onclick="odaberiBojuBiljeske('red')" title="Problem"></div>
           </div>
-          <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" id="ntl-${p.id}" style="cursor:pointer"> Timeline</label>
+          <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" id="ntl-${p.id}" style="cursor:pointer" title="Bilješka postaje i faza, a tekst bilješke je naziv faze"> Timeline</label>
           <button class="btn btn-primary btn-sm" onclick="addNote('${p.id}')">+ Dodaj</button>
-        </div>`:''}
+        </div>${fazaUnosHtml(p.id)}`:''}
       </div>
     </div>`;
   }).join('');
@@ -1716,22 +1735,167 @@ function addNote(id){
   const tekst=t.value.trim();
   let p=null;Object.keys(db).filter(k=>!k.startsWith('__')&&Array.isArray(db[k])).forEach(k=>{if(!p)p=db[k].find(x=>x.id===id);});
   if(p){
-    p.notes.push({d:datum,t:tekst,c:noteColor,u:currentUser||''});
     if(doTimeline){
-      if(!db.__gantt) db.__gantt={};
-      if(!db.__gantt[id]) db.__gantt[id]=[];
-      const faze=db.__gantt[id];
-      const num=faze.length>0?Math.max.apply(null,faze.map(function(f){return f.num||0;}))+1:1;
-      const boja=klasificirajFazu(tekst);
-      // Datum od = danas, datum do = danas (može se urediti u Timeline)
-      const danas=datum?datum.split('.').reverse().join('-').replace(/\s/g,''):'';
-      let dateFrom='',dateTo='';
-      if(danas && danas.match(/^\d{4}-\d{2}-\d{2}$/)){dateFrom=danas;dateTo=danas;}
-      faze.push({num:num,name:tekst.substring(0,80),color:boja,ownLabel:'',ownColor:'',dateFrom:dateFrom,dateTo:dateTo,months:[]});
-      if(document.getElementById('ntl-'+id)) document.getElementById('ntl-'+id).checked=false;
+      dodajFazuUzBiljesku(id,{name:tekst.substring(0,80),color:klasificirajFazu(tekst),ownLabel:'',ownColor:''});
+      return;
     }
+    p.notes.push({d:datum,t:tekst,c:noteColor,u:currentUser||''});
     save();renderCards();
   }
+}
+// ── BRZI UNOS FAZE (bilješka + faza u jednom koraku) ──
+const STANDARDNE_FAZE=[
+  {name:'Projektiranje',     color:'prj'},
+  {name:'Suglasnost',        color:'own', ownLabel:'Gradonačelnik', ownColor:'#0810fd'},
+  {name:'Priprema DON-a',    color:'ust'},
+  {name:'Objavljena JN',     color:'ujn'},
+  {name:'Odluka o odabiru',  color:'ujn'},
+  {name:'Ugovaranje',        color:'izv'},
+  {name:'Uvođenje u posao',  color:'izv'},
+  {name:'Radovi',            color:'izv'},
+];
+let zadnjiUnosFaze=null; // za "Poništi"
+function escHtml(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function dIso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function danasIso(){return dIso(new Date());}
+function isoPlus(iso,n){const[y,m,d]=iso.split('-').map(Number);return dIso(new Date(y,m-1,d+n));}
+function isoToHr(iso){return iso?iso.split('-').reverse().join('.')+'.':'';}
+// Čita 17.12.2026. / 17.12.2026 / 7.1.26 / 17.12. (tekuća godina) / 17122026.
+// Vraća '' za prazno, null za neispravan datum.
+function citajDatum(txt){
+  const t=String(txt||'').replace(/\s/g,'');
+  if(!t)return'';
+  let y,m,d,x;
+  if(x=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)){y=+x[1];m=+x[2];d=+x[3];}
+  else if(x=t.match(/^(\d{1,2})[.\/-](\d{1,2})(?:[.\/-](\d{4}|\d{2})?\.?)?$/)){d=+x[1];m=+x[2];y=x[3]?+x[3]:new Date().getFullYear();if(y<100)y+=2000;}
+  else if(x=t.match(/^(\d{2})(\d{2})(\d{4})$/)){d=+x[1];m=+x[2];y=+x[3];}
+  else return null;
+  const dt=new Date(y,m-1,d);
+  if(y<2000||y>2099||dt.getMonth()!==m-1||dt.getDate()!==d)return null;
+  return dIso(dt);
+}
+// Faza je u tijeku kad ima datum početka, a nema datum završetka
+function fazaUTijeku(r){return !!(r&&r.dateFrom&&!r.dateTo);}
+function krajFaze(r){
+  if(!fazaUTijeku(r))return r.dateTo||'';
+  const d=danasIso();return r.dateFrom>d?r.dateFrom:d;
+}
+// Zadnja otvorena faza (najkasniji početak), po želji samo one započete do zadanog datuma
+function otvorenaFaza(pid,doDatuma){
+  const rows=(db.__gantt&&db.__gantt[pid])||[];
+  let o=null;
+  rows.forEach(r=>{if(fazaUTijeku(r)&&(!doDatuma||r.dateFrom<=doDatuma)&&(!o||r.dateFrom>=o.dateFrom))o=r;});
+  return o;
+}
+function zatvoriOtvorenuFazu(pid,noviOd){
+  const o=noviOd?otvorenaFaza(pid,noviOd):null;
+  if(!o)return null;
+  const k=isoPlus(noviOd,-1);
+  o.dateTo=k<o.dateFrom?o.dateFrom:k;
+  return o;
+}
+function odaberiBojuBiljeske(c){
+  noteColor=c;
+  document.querySelectorAll('.add-note .cp-dot[data-c]').forEach(e=>e.classList.toggle('active',e.dataset.c===c));
+}
+function fazaUnosHtml(pid){
+  const o=otvorenaFaza(pid);
+  const z=zadnjiUnosFaze&&zadnjiUnosFaze.pid===pid?zadnjiUnosFaze:null;
+  const btns=STANDARDNE_FAZE.map((f,i)=>{
+    const b=f.ownColor||(GANTT_COLORS.find(c=>c.id===f.color)||{}).color;
+    return`<button type="button" class="faza-btn" onclick="brzaFaza('${pid}',${i})" title="Sprema bilješku i novu fazu"><i style="background:${b}"></i>${f.name}</button>`;
+  }).join('');
+  return`<div class="add-note faza-bar"><span class="faza-bar-lbl">Nova faza:</span>${btns}
+    <button type="button" class="faza-btn vlastita" onclick="prikaziVlastituFazu('${pid}')">+ Vlastita faza</button>
+    ${o?`<label class="faza-zatv"><input type="checkbox" id="fz-${pid}" checked> zatvori prethodnu (${escHtml(o.name.length>35?o.name.slice(0,35)+'…':o.name)})</label>`:''}
+  </div>
+  <div class="add-note faza-vl" id="fv-${pid}" style="display:none">
+    <input type="text" class="inp-text" id="fv-n-${pid}" placeholder="Naziv faze..." maxlength="120" onkeydown="if(event.key==='Enter')dodajVlastituFazu('${pid}')">
+    <select id="fv-c-${pid}" title="Odgovorni" onchange="document.getElementById('fv-o-${pid}').style.display=this.value==='own'?'flex':'none'">${GANTT_COLORS.map(c=>`<option value="${c.id}" ${c.id==='ust'?'selected':''}>${c.label}</option>`).join('')}</select>
+    <span id="fv-o-${pid}" style="display:none;gap:5px;align-items:center"><input type="text" id="fv-ol-${pid}" placeholder="Naziv odgovornog" style="width:130px"><input type="color" id="fv-oc-${pid}" value="#e07b39" title="Odaberi boju"></span>
+    <button type="button" class="btn btn-primary btn-sm" onclick="dodajVlastituFazu('${pid}')">+ Dodaj fazu</button>
+  </div>
+  ${z?`<div class="add-note faza-info" id="faza-info">✓ Dodana faza „${escHtml(z.faza.name)}" od ${isoToHr(z.faza.dateFrom)}${z.zatvorena?`, zatvorena „${escHtml(z.zatvorena.name)}" s ${isoToHr(z.zatvorena.dateTo)}`:''}<button type="button" onclick="ponistiFazu()">Poništi</button></div>`:''}`;
+}
+function prikaziVlastituFazu(pid){
+  const e=document.getElementById('fv-'+pid);if(!e)return;
+  const skriven=e.style.display==='none';
+  e.style.display=skriven?'flex':'none';
+  if(skriven)document.getElementById('fv-n-'+pid).focus();
+}
+function brzaFaza(pid,i){dodajFazuUzBiljesku(pid,STANDARDNE_FAZE[i]);}
+function dodajVlastituFazu(pid){
+  const name=document.getElementById('fv-n-'+pid).value.trim();
+  if(!name){toast('Upiši naziv faze');document.getElementById('fv-n-'+pid).focus();return;}
+  const color=document.getElementById('fv-c-'+pid).value;
+  const own=color==='own';
+  dodajFazuUzBiljesku(pid,{name,color,
+    ownLabel:own?(document.getElementById('fv-ol-'+pid).value.trim()||'Vlastiti'):'',
+    ownColor:own?document.getElementById('fv-oc-'+pid).value:''});
+}
+function dodajFazuUzBiljesku(pid,f){
+  if(_jeGostSigurno())return;
+  const dEl=document.getElementById('nd-'+pid),tEl=document.getElementById('nt-'+pid);
+  const od=citajDatum(dEl?dEl.value:'')||(dEl&&dEl.value.trim()?null:danasIso());
+  if(!od){toast('Datum nije ispravan - upiši npr. '+today());if(dEl)dEl.focus();return;}
+  let p=null;Object.keys(db).filter(k=>!k.startsWith('__')&&Array.isArray(db[k])).forEach(k=>{if(!p)p=db[k].find(x=>x.id===pid);});
+  if(!p)return;
+  const zEl=document.getElementById('fz-'+pid);
+  const zatvorena=zEl&&zEl.checked?zatvoriOtvorenuFazu(pid,od):null;
+  const faze=getGanttData(pid);
+  const faza={num:faze.reduce((m,r)=>Math.max(m,r.num||0),0)+1,name:f.name,color:f.color,ownLabel:f.ownLabel||'',ownColor:f.ownColor||'',dateFrom:od,dateTo:'',months:[]};
+  const nota={d:isoToHr(od),t:(tEl&&tEl.value.trim())||f.name,c:noteColor,u:currentUser||''};
+  faze.push(faza);p.notes.push(nota);
+  const unos={pid,faza,nota,zatvorena};
+  zadnjiUnosFaze=unos;
+  setTimeout(()=>{if(zadnjiUnosFaze===unos){zadnjiUnosFaze=null;document.getElementById('faza-info')?.remove();}},60000);
+  save();renderCards();toast('Dodana bilješka i faza');
+}
+function ponistiFazu(){
+  const z=zadnjiUnosFaze;zadnjiUnosFaze=null;
+  if(!z)return;
+  let p=null;Object.keys(db).filter(k=>!k.startsWith('__')&&Array.isArray(db[k])).forEach(k=>{if(!p)p=db[k].find(x=>x.id===z.pid);});
+  const faze=getGanttData(z.pid);
+  const fi=faze.indexOf(z.faza),ni=p?p.notes.indexOf(z.nota):-1;
+  if(fi<0){toast('Faza je u međuvremenu promijenjena - uredi je u Timelineu');renderCards();return;}
+  faze.splice(fi,1);
+  if(ni>=0)p.notes.splice(ni,1);
+  if(z.zatvorena&&faze.includes(z.zatvorena))z.zatvorena.dateTo='';
+  save();renderCards();toast('Unos poništen');
+}
+// ── POLJE ZA DATUM (upis dd.mm.gggg. ili kalendar) ──
+function datumPolje(id,iso){
+  return`<div class="dat-polje"><input type="text" id="${id}" value="${isoToHr(iso)}" placeholder="dd.mm.gggg." autocomplete="off" onblur="urediDatum(this)"><button type="button" onclick="otvoriKalendar('${id}')" title="Kalendar">📅</button><input type="date" id="${id}-kal" tabindex="-1" aria-hidden="true" onchange="const t=document.getElementById('${id}');t.value=isoToHr(this.value);t.classList.remove('dat-krivo')"></div>`;
+}
+function urediDatum(el){
+  const v=citajDatum(el.value);
+  el.classList.toggle('dat-krivo',v===null);
+  if(v)el.value=isoToHr(v);
+}
+function otvoriKalendar(id){
+  const k=document.getElementById(id+'-kal');if(!k)return;
+  k.value=citajDatum(document.getElementById(id).value)||'';
+  try{k.showPicker();}catch(e){k.focus();}
+}
+// Čita par datuma iz forme; vraća null (uz poruku) ako nešto nije ispravno
+function citajRaspon(idOd,idDo){
+  const od=citajDatum(document.getElementById(idOd)?.value),dok=citajDatum(document.getElementById(idDo)?.value);
+  if(od===null||dok===null){alert('Datum nije ispravan. Upiši ga kao '+today());return null;}
+  if(od&&dok&&dok<od){alert('Datum "do" je prije datuma "od".');return null;}
+  return{od,dok};
+}
+// Predloženi početak nove faze: dan nakon kraja zadnje, a ako je zadnja u tijeku ili faza nema - danas
+function prijedlogOd(pid){
+  if(otvorenaFaza(pid))return danasIso();
+  const k=getGanttData(pid).map(r=>r.dateTo||'').sort().pop();
+  return k?isoPlus(k,1):danasIso();
+}
+function ucitajStandardnuFazu(naziv){
+  const f=STANDARDNE_FAZE.find(x=>x.name.toLowerCase()===naziv.trim().toLowerCase());
+  if(!f)return;
+  document.getElementById('g-color').value=f.color;
+  toggleOwnInput();
+  if(f.color==='own'){document.getElementById('g-own').value=f.ownLabel;document.getElementById('g-own-color').value=f.ownColor;}
 }
 function deleteNote(id,ni){let p=null;Object.keys(db).filter(k=>!k.startsWith('__')&&Array.isArray(db[k])).forEach(k=>{if(!p)p=db[k].find(x=>x.id===id);});if(p&&confirm('Obrisati bilješku?')){p.notes.splice(ni,1);save();renderCards();}}
 
@@ -2059,7 +2223,7 @@ function renderTimeline(){
       // Faza s datumima: mjeseci se racunaju iz datuma za prikazanu godinu.
       // Faza bez datuma: koriste se rucno oznaceni mjeseci.
       const imaDatume=!!(row.dateFrom||row.dateTo);
-      const filled=imaDatume ? datesRangeToMonths(row.dateFrom,row.dateTo,ganttYear).includes(m)
+      const filled=imaDatume ? datesRangeToMonths(row.dateFrom,krajFaze(row),ganttYear).includes(m)
                              : (row.months||[]).includes(m);
       // Calculate partial fill percentage if dates exist
       let fillStyle='';
@@ -2071,7 +2235,7 @@ function renderTimeline(){
         // Parse date as local (avoid UTC timezone offset bug)
         const parseLocal=s=>{if(!s)return null;const[yr,mo,d]=s.split('-').map(Number);return new Date(yr,mo-1,d);};
         const f=parseLocal(row.dateFrom)||mStart;
-        const t=parseLocal(row.dateTo)||mEnd;
+        const t=parseLocal(krajFaze(row))||mEnd;
         // Clamp to month boundaries (in days from month start)
         const startDay=Math.max(0, f<=mStart ? 0 : f.getDate()-1);
         const endDay=Math.min(mDays, t>=mEnd ? mDays : t.getDate());
@@ -2091,17 +2255,17 @@ function renderTimeline(){
     const colorOptsSel=GANTT_COLORS.map(c=>`<option value="${c.id}" ${c.id===row.color?'selected':''}>${c.label}</option>`).join('');
     tbodyHtml+=`<tr>
       <td class="row-label" style="vertical-align:top;padding-top:6px">
-        <span class="row-num">${row.num||ri+1}</span>${row.name}<span style="font-size:10px;color:var(--text3);margin-left:6px">${colorObj.label||''}</span>
+        <span class="row-num">${row.num||ri+1}</span>${escHtml(row.name)}<span style="font-size:10px;color:var(--text3);margin-left:6px">${colorObj.label||''}</span>
         <button class="row-edit" onclick="toggleGanttEdit('${ganttProj}',${ri})" title="Uredi">✎</button>
         <button class="row-del" onclick="deleteGanttRow('${ganttProj}',${ri})" title="Obriši redak">✕</button>
-        ${(row.dateFrom||row.dateTo)?'<div style="font-size:10px;color:var(--text3);margin-top:2px;padding-left:18px">'+(row.dateFrom?row.dateFrom.split('-').reverse().join('.'):'—')+' – '+(row.dateTo?row.dateTo.split('-').reverse().join('.'):'—')+'</div>':''}
+        ${(row.dateFrom||row.dateTo)?'<div style="font-size:10px;color:var(--text3);margin-top:2px;padding-left:18px">'+(row.dateFrom?row.dateFrom.split('-').reverse().join('.'):'—')+' – '+(row.dateTo?row.dateTo.split('-').reverse().join('.'):(fazaUTijeku(row)?'<span class="faza-tijek">u tijeku</span>':'—'))+'</div>':''}
         <div class="gantt-edit-panel" id="gedit-${ganttProj}-${ri}" style="display:none">
           <div><label>Rb.</label><input type="number" style="width:55px" value="${row.num||ri+1}" id="ge-num-${ri}"></div>
           <div style="min-width:160px"><label>Naziv faze</label><input type="text" style="width:200px" value="${row.name.replace(/"/g,'&quot;')}" id="ge-name-${ri}"></div>
           <div><label>Odgovorni</label><select id="ge-color-${ri}" onchange="toggleGeOwn(${ri})">${colorOptsSel}</select></div>
           <div id="ge-own-wrap-${ri}" style="display:${row.color==='own'?'block':'none'}"><label>Naziv</label><div style="display:flex;gap:6px;align-items:center"><input type="text" style="width:110px" value="${(row.ownLabel||'').replace(/"/g,'&quot;')}" id="ge-own-${ri}"><input type="color" id="ge-own-color-${ri}" value="${row.ownColor||'#e07b39'}" title="Odaberi boju" style="width:30px;height:28px;padding:2px;border:1px solid var(--border);border-radius:4px;cursor:pointer;background:var(--bg)"></div></div>
-          <div><label>Datum od</label><div class="dmy-group ge-dmy"><input type="number" id="ge-fd-${ri}" placeholder="DD" min="1" max="31" value="${isoToDmy(row.dateFrom).d||''}" oninput="this.value=this.value.slice(0,2)"><span>.</span><input type="number" id="ge-fm-${ri}" placeholder="MM" min="1" max="12" value="${isoToDmy(row.dateFrom).m||''}" oninput="this.value=this.value.slice(0,2)"><span>.</span><input type="number" id="ge-fy-${ri}" class="dmy-year" placeholder="GGGG" min="2000" max="2099" value="${isoToDmy(row.dateFrom).y||''}" oninput="this.value=this.value.slice(0,4)"></div></div>
-          <div><label>Datum do</label><div class="dmy-group ge-dmy"><input type="number" id="ge-td-${ri}" placeholder="DD" min="1" max="31" value="${isoToDmy(row.dateTo).d||''}" oninput="this.value=this.value.slice(0,2)"><span>.</span><input type="number" id="ge-tm-${ri}" placeholder="MM" min="1" max="12" value="${isoToDmy(row.dateTo).m||''}" oninput="this.value=this.value.slice(0,2)"><span>.</span><input type="number" id="ge-ty-${ri}" class="dmy-year" placeholder="GGGG" min="2000" max="2099" value="${isoToDmy(row.dateTo).y||''}" oninput="this.value=this.value.slice(0,4)"></div></div>
+          <div><label>Datum od</label>${datumPolje(`ge-f-${ri}`,row.dateFrom)}</div>
+          <div><label>Datum do (prazno = u tijeku)</label>${datumPolje(`ge-t-${ri}`,row.dateTo)}</div>
           <div style="margin-top:14px;display:flex;gap:6px">
             <button class="btn btn-primary btn-sm" onclick="saveGanttEdit('${ganttProj}',${ri})">Spremi</button>
             <button class="btn btn-sm" onclick="toggleGanttEdit('${ganttProj}',${ri})">Odustani</button>
@@ -2168,11 +2332,12 @@ function renderTimeline(){
 
       <div class="gantt-add-row">
         <div><label>Rb.</label><input type="number" id="g-num" placeholder="1" style="width:60px" min="1"></div>
-        <div style="flex:1;min-width:180px"><label>Naziv faze</label><input type="text" id="g-name" placeholder="npr. Izrada projektnog zadatka"></div>
+        <div style="flex:1;min-width:180px"><label>Naziv faze</label><input type="text" id="g-name" list="g-std-faze" oninput="ucitajStandardnuFazu(this.value)" placeholder="odaberi ili upiši svoju"><datalist id="g-std-faze">${STANDARDNE_FAZE.map(f=>`<option value="${f.name}"></option>`).join('')}</datalist></div>
         <div><label>Odgovorni</label><select id="g-color" onchange="toggleOwnInput()">${colorOpts}</select></div>
         <div id="g-own-wrap" style="display:none;gap:6px;align-items:flex-end"><label>Naziv odgovornog</label><div style="display:flex;gap:6px;align-items:center"><input type="text" id="g-own" placeholder="Upiši naziv..." style="width:140px"><input type="color" id="g-own-color" value="#e07b39" title="Odaberi boju" style="width:32px;height:32px;padding:2px;border:1px solid var(--border);border-radius:5px;cursor:pointer;background:var(--bg)"></div></div>
-        <div><label>Datum od</label><div class="dmy-group"><input type="number" id="g-from-d" placeholder="DD" min="1" max="31" oninput="this.value=this.value.slice(0,2)"><span>.</span><input type="number" id="g-from-m" placeholder="MM" min="1" max="12" oninput="this.value=this.value.slice(0,2)"><span>.</span><input type="number" id="g-from-y" class="dmy-year" placeholder="GGGG" min="2000" max="2099" oninput="this.value=this.value.slice(0,4)"></div></div>
-        <div><label>Datum do</label><div class="dmy-group"><input type="number" id="g-to-d" placeholder="DD" min="1" max="31" oninput="this.value=this.value.slice(0,2)"><span>.</span><input type="number" id="g-to-m" placeholder="MM" min="1" max="12" oninput="this.value=this.value.slice(0,2)"><span>.</span><input type="number" id="g-to-y" class="dmy-year" placeholder="GGGG" min="2000" max="2099" oninput="this.value=this.value.slice(0,4)"></div></div>
+        <div><label>Datum od</label>${datumPolje('g-from',prijedlogOd(ganttProj))}</div>
+        <div><label>Datum do (prazno = u tijeku)</label>${datumPolje('g-to','')}</div>
+        ${otvorenaFaza(ganttProj)?`<label class="faza-zatv" style="margin-bottom:8px"><input type="checkbox" id="g-zatvori" checked> zatvori prethodnu (${escHtml(otvorenaFaza(ganttProj).name.slice(0,35))})</label>`:''}
         <div style="margin-top:18px"><button class="btn btn-primary" onclick="addGanttRow('${ganttProj}')">+ Dodaj fazu</button></div>
       </div>
 
@@ -2248,14 +2413,15 @@ function addGanttRow(pid){
   const color=document.getElementById('g-color')?.value||'prj';
   const ownLabel=color==='own'?(document.getElementById('g-own')?.value.trim()||'Vlastiti'):'';
   const ownColor=color==='own'?(document.getElementById('g-own-color')?.value||'#6c757d'):'';
-  const dateFrom=readDmy('g-from-d','g-from-m','g-from-y');
-  const dateTo=readDmy('g-to-d','g-to-m','g-to-y');
-  const months=datesRangeToMonths(dateFrom,dateTo,ganttYear);
+  const raspon=citajRaspon('g-from','g-to');
+  if(!raspon)return;
+  const dateFrom=raspon.od,dateTo=raspon.dok;
+  const months=datesRangeToMonths(dateFrom,krajFaze({dateFrom,dateTo}),ganttYear);
+  if(document.getElementById('g-zatvori')?.checked)zatvoriOtvorenuFazu(pid,dateFrom);
   getGanttData(pid).push({num,name,color,ownLabel,ownColor,dateFrom,dateTo,months});
   save();
   document.getElementById('g-name').value='';
   document.getElementById('g-num').value='';
-  clearDmy('g-from-d','g-from-m','g-from-y','g-to-d','g-to-m','g-to-y');
   if(color==='own'){const ow=document.getElementById('g-own');if(ow)ow.value='';const oc=document.getElementById('g-own-color');if(oc)oc.value='#e07b39';}
   renderTimeline();
   toast('Faza dodana');
@@ -2282,9 +2448,10 @@ function saveGanttEdit(pid, ri){
   const color=document.getElementById(`ge-color-${ri}`)?.value||'prj';
   const ownLabel=color==='own'?(document.getElementById(`ge-own-${ri}`)?.value.trim()||'Vlastiti'):'';
   const ownColor=color==='own'?(document.getElementById(`ge-own-color-${ri}`)?.value||'#6c757d'):'';
-  const dateFrom=readDmy(`ge-fd-${ri}`,`ge-fm-${ri}`,`ge-fy-${ri}`);
-  const dateTo=readDmy(`ge-td-${ri}`,`ge-tm-${ri}`,`ge-ty-${ri}`);
-  const months=datesRangeToMonths(dateFrom,dateTo,ganttYear);
+  const raspon=citajRaspon(`ge-f-${ri}`,`ge-t-${ri}`);
+  if(!raspon)return;
+  const dateFrom=raspon.od,dateTo=raspon.dok;
+  const months=datesRangeToMonths(dateFrom,krajFaze({dateFrom,dateTo}),ganttYear);
   rows[ri]={...rows[ri],num,name,color,ownLabel,ownColor,dateFrom,dateTo,months};
   save();
   renderTimeline();
@@ -2954,19 +3121,21 @@ function renderAnaliza() {
     const faze = [];
     let minD = null, maxD = null;
     rows.forEach(r => {
-      if (!r.dateFrom || !r.dateTo) return;
-      const d1 = new Date(r.dateFrom), d2 = new Date(r.dateTo);
-      const days = Math.round((d2 - d1) / 86400000);
-      if (days <= 0) return;
+      const uTijeku = fazaUTijeku(r);
+      if (!r.dateFrom || (!r.dateTo && !uTijeku)) return;
+      if (uTijeku && r.dateFrom > danasIso()) return; // još nije počela
+      const d1 = new Date(r.dateFrom), d2 = new Date(krajFaze(r));
+      if (d2 < d1) return;
+      const days = Math.max(1, Math.round((d2 - d1) / 86400000)); // početak i kraj isti dan = 1 dan
       if (!minD || d1 < minD) minD = d1;
       if (!maxD || d2 > maxD) maxD = d2;
       let ci = colorMap[r.color || 'own'] || { label: r.color, color: '#999' };
       if (r.color === 'own') ci = { label: r.ownLabel || 'Vlastiti unos', color: r.ownColor || '#6c757d' };
-      faze.push({ name: r.name, color: ci.color, label: ci.label, days, dateFrom: r.dateFrom, dateTo: r.dateTo });
+      faze.push({ name: r.name, color: ci.color, label: ci.label, days, dateFrom: r.dateFrom, dateTo: uTijeku ? 'u tijeku' : r.dateTo, uTijeku });
     });
     if (faze.length) projekti.push({
       pid, naziv: proj.naziv, cat: proj.cat, faze,
-      totalDays: minD && maxD ? Math.round((maxD - minD) / 86400000) : faze.reduce((s,f)=>s+f.days,0),
+      totalDays: minD && maxD ? Math.max(1, Math.round((maxD - minD) / 86400000)) : faze.reduce((s,f)=>s+f.days,0),
       startDate: minD ? minD.toISOString().slice(0,10) : ''
     });
   });
@@ -3039,7 +3208,7 @@ function renderAnaliza() {
     sel.faze.forEach(f => {
       const w = Math.max((f.days/sel.totalDays)*100,1).toFixed(1);
       out += `<div style="width:${w}%;background:${f.color};display:flex;align-items:center;justify-content:center;overflow:hidden"
-        title="${f.name} — ${f.days} dana&#10;${f.dateFrom} → ${f.dateTo}">
+        title="${escHtml(f.name)} — ${f.days} dana&#10;${f.dateFrom} → ${f.dateTo}">
         ${f.days>=10?`<span style="font-size:10px;color:#fff;font-weight:700;padding:0 2px">${f.days}d</span>`:''}
       </div>`;
     });
@@ -3056,14 +3225,14 @@ function renderAnaliza() {
       </tr></thead><tbody>`;
     sel.faze.forEach((f,i) => {
       out += `<tr style="border-bottom:1px solid var(--border);background:${i%2?'var(--surface2)':'transparent'}">
-        <td style="padding:7px 8px;font-weight:500">${f.name}</td>
+        <td style="padding:7px 8px;font-weight:500">${escHtml(f.name)}</td>
         <td style="padding:7px 8px;text-align:center">
           <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text2)">
             <span style="width:8px;height:8px;border-radius:2px;background:${f.color};display:inline-block;flex-shrink:0"></span>${f.label}
           </span>
         </td>
         <td style="padding:7px 8px;text-align:right;color:var(--text3)">${f.dateFrom}</td>
-        <td style="padding:7px 8px;text-align:right;color:var(--text3)">${f.dateTo}</td>
+        <td style="padding:7px 8px;text-align:right;color:var(--text3)">${f.uTijeku?'<span class="faza-tijek">u tijeku</span>':f.dateTo}</td>
         <td style="padding:7px 8px;text-align:right;font-weight:700">${f.days}</td>
       </tr>`;
     });
