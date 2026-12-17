@@ -1202,28 +1202,6 @@ async function load(){
     }
   }catch(e){}
 
-  // Osiguraj da db ima __gantt iz embedded podataka
-  if(typeof _EMBEDDED_DATA !== 'undefined' && _EMBEDDED_DATA.orgs) {
-    const embOrg = _EMBEDDED_DATA.orgs[activeOrg];
-    if(embOrg && embOrg.__gantt && Object.keys(embOrg.__gantt).length > 0) {
-      // Mergeaj gantt iz embedded - popuni samo prazne projekte
-      if(!db.__gantt) db.__gantt = {};
-      const embGantt = embOrg.__gantt || {};
-      let ganttChanged = false;
-      Object.keys(embGantt).forEach(function(pid){
-        if(!db.__gantt[pid] || db.__gantt[pid].length === 0) {
-          if(embGantt[pid] && embGantt[pid].length > 0) {
-            db.__gantt[pid] = JSON.parse(JSON.stringify(embGantt[pid]));
-            ganttChanged = true;
-          }
-        }
-      });
-      if(ganttChanged){
-        allOrgs[activeOrg].__gantt = db.__gantt;
-        try { localStorage.setItem(STORE, JSON.stringify({orgs:allOrgs})); } catch(e) {}
-      }
-    }
-  }
 }
 function save(){
   try{
@@ -1347,9 +1325,33 @@ function ispisPage(pageId) {
 
 function toggleTheme(){const h=document.documentElement;const cur=h.getAttribute('data-theme');h.setAttribute('data-theme',cur==='dark'?'':'dark');localStorage.setItem('dso_theme',cur==='dark'?'':'dark');}
 
+// Status prema nazivu faze; null = iz naziva se ne može zaključiti
+function statusIzNaziva(naziv){
+  const t=String(naziv||'').toLowerCase();
+  if(/poništ/.test(t))return'PONIŠTENO';
+  if(/ugovor\S* o nadzoru/.test(t))return null;
+  if(/čeka se ugovor|čekamo ugovor/.test(t))return'UGOVARANJE';
+  if(/uvođenj|ugovoreno|^radovi|radovi u tijeku/.test(t))return'RADOVI/UGOVORENO';
+  if(/ugovaranj|ugovor (u izradi|poslan)|odluka o odabiru/.test(t))return'UGOVARANJE';
+  if(/(čeka se|priprema).*(objava|jn)/.test(t))return'PRIPREMA JN';
+  if(/objavljena jn|jn objavljena|otvaranje ponuda|otvorene ponude|ponuda na obradi|pregovarački/.test(t))return'NABAVA U TIJEKU';
+  if(/\bdon(-?a)?\b|prilog zahtjevu/.test(t))return'PRIPREMA JN';
+  if(/^projektiranje/.test(t))return'PRIPREMA';
+  return null;
+}
+// Zadnja započeta faza iz koje se vidi status
+function statusIzFaza(p){
+  const d=danasIso();
+  const faze=((db&&db.__gantt&&db.__gantt[p.id])||[]).map((r,i)=>({r,i})).filter(x=>x.r.dateFrom&&x.r.dateFrom<=d)
+    .sort((a,b)=>b.r.dateFrom.localeCompare(a.r.dateFrom)||b.i-a.i);
+  for(const x of faze){const st=statusIzNaziva(x.r.name);if(st)return st;}
+  return null;
+}
 function getStatus(p){
   if(p.archived)return'ARHIVIRANO';
   if(p.so)return p.so;
+  const sf=statusIzFaza(p);
+  if(sf)return sf;
   const all=p.notes.map(n=>n.t).join(' ').toLowerCase();
   if(all.includes('uvođenje u posao')||(all.includes('ugovor')&&all.includes('ugovoreno')))return'RADOVI/UGOVORENO';
   if(all.includes('ugovor poslan')||all.includes('ugovor sklopljen'))return'RADOVI/UGOVORENO';
@@ -1709,7 +1711,6 @@ function renderCards(){
             <div class="cp-dot ${noteColor==='green'?'active':''}" style="background:#16a34a" data-c="green" onclick="odaberiBojuBiljeske('green')" title="Riješeno"></div>
             <div class="cp-dot ${noteColor==='red'?'active':''}" style="background:#dc2626" data-c="red" onclick="odaberiBojuBiljeske('red')" title="Problem"></div>
           </div>
-          <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text3);cursor:pointer;white-space:nowrap"><input type="checkbox" id="ntl-${p.id}" style="cursor:pointer" title="Bilješka postaje i faza, a tekst bilješke je naziv faze"> Timeline</label>
           <button class="btn btn-primary btn-sm" onclick="addNote('${p.id}')">+ Dodaj</button>
         </div>${fazaUnosHtml(p.id)}`:''}
       </div>
@@ -1730,15 +1731,10 @@ function klasificirajFazu(txt){
 function addNote(id){
   const d=document.getElementById('nd-'+id),t=document.getElementById('nt-'+id);
   if(!t||!t.value.trim())return;
-  const doTimeline=document.getElementById('ntl-'+id)&&document.getElementById('ntl-'+id).checked;
   const datum=d.value.trim()||today();
   const tekst=t.value.trim();
   let p=null;Object.keys(db).filter(k=>!k.startsWith('__')&&Array.isArray(db[k])).forEach(k=>{if(!p)p=db[k].find(x=>x.id===id);});
   if(p){
-    if(doTimeline){
-      dodajFazuUzBiljesku(id,{name:tekst.substring(0,80),color:klasificirajFazu(tekst),ownLabel:'',ownColor:''});
-      return;
-    }
     p.notes.push({d:datum,t:tekst,c:noteColor,u:currentUser||''});
     save();renderCards();
   }
@@ -1750,8 +1746,8 @@ const STANDARDNE_FAZE=[
   {name:'Priprema DON-a',    color:'ust'},
   {name:'Objavljena JN',     color:'ujn'},
   {name:'Odluka o odabiru',  color:'ujn'},
-  {name:'Ugovaranje',        color:'izv'},
-  {name:'Uvođenje u posao',  color:'izv'},
+  {name:'Ugovaranje',        color:'ujn'},
+  {name:'Uvođenje u posao',  color:'soc'},
   {name:'Radovi',            color:'izv'},
 ];
 let zadnjiUnosFaze=null; // za "Poništi"
@@ -2957,7 +2953,7 @@ async function exportExcel(){
           applyCell(cell,'',{sz:12,bold:true,fg:COL.razFg,bgArgb:COL.razBg,numFmt:'#,##0.00'});
           if(p.pro&&p.uog){
             const colStr=colLetter(i+2);
-            cell.value={formula:`${colStr}${R_UOG}-${colStr}${R_PRO}`};
+            cell.value={formula:`${colStr}${R_PRO}-${colStr}${R_UOG}`};   // proračun − ugovoreno, isto kao u aplikaciji
           }
         });
       } else {
